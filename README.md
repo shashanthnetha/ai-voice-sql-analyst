@@ -1,5 +1,18 @@
 # 🤖 AI Voice-to-SQL Telegram Assistant
 
+![Docker](https://img.shields.io/badge/Docker-Containerized-blue?logo=docker)
+![n8n](https://img.shields.io/badge/n8n-Workflow_Automation-orange?logo=n8n)
+![MySQL](https://img.shields.io/badge/MySQL-Database-blue?logo=mysql)
+![Telegram](https://img.shields.io/badge/Telegram-Bot_API-2CA5E0?logo=telegram)
+![Gemini](https://img.shields.io/badge/Google_Gemini-LLM-purple)
+![ngrok](https://img.shields.io/badge/ngrok-Tunneling-1F1F1F)
+![JavaScript](https://img.shields.io/badge/JavaScript-Logic-yellow?logo=javascript)
+![Status](https://img.shields.io/badge/Status-Production_Ready-success)
+
+A self-hosted AI-powered Telegram bot...
+
+🤖 AI Voice-to-SQL Telegram Assistant
+
 A self-hosted AI-powered Telegram bot that converts voice commands into SQL queries and executes them safely using a confirmation guard system.
 
 ---
@@ -50,3 +63,4 @@ Voice:
 Generated SQL:
 ```sql
 SELECT * FROM users WHERE MONTH(created_at) = 2;
+
