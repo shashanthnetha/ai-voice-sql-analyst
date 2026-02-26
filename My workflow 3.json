@@ -1,0 +1,528 @@
+{
+  "name": "My workflow 3",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4352d1ce-6ba3-4f0d-b455-2c74d2b4298a",
+      "name": "Telegram Trigger",
+      "webhookId": "718d7b1b-29dd-4a78-9551-54ba78348291",
+      "credentials": {
+        "telegramApi": {
+          "id": "DJcVSmvp2SHRLIy2",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "23e77da2-d715-4392-9aea-7810cd63dc00",
+      "name": "Get a file",
+      "webhookId": "c33dc785-5333-4b9f-a13c-a5ac29cb2b48",
+      "credentials": {
+        "telegramApi": {
+          "id": "DJcVSmvp2SHRLIy2",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3-flash-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3-flash-preview"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        592,
+        0
+      ],
+      "id": "dd04bd8d-f890-4261-8591-b05098ad40ca",
+      "name": "Transcribe a recording",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "WpX68FwROSdIIzJs",
+          "name": "new"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "={{ $json.message || $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2064,
+        0
+      ],
+      "id": "a03fcd7f-7a79-4ddc-8c9d-b9e565a9159c",
+      "name": "Send a text message",
+      "webhookId": "f4c870f3-c4aa-4b79-b5f5-cafaca45b1a4",
+      "credentials": {
+        "telegramApi": {
+          "id": "DJcVSmvp2SHRLIy2",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.query }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1664,
+        -16
+      ],
+      "id": "3cb7be24-3c55-45c0-9cb4-95f7594112b9",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "mySql": {
+          "id": "ssAyWNu9AKZsiuAz",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash-lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a MySQL query generator.\n\nDatabase name: ai_voice_analyst\n\nTable: users\nColumns:\n- id (INT, primary key)\n- name (VARCHAR)\n- email (VARCHAR)\n- created_at (DATETIME)\n\nRules:\n1. Generate a valid MySQL query.\n2. Use only the provided table and columns.\n3. Do not include explanations.\n4. Do not include backticks.\n5. Output only the raw SQL query.\nUser question:\n{{ $json.content.parts[0].text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        0
+      ],
+      "id": "e59e44b8-54d0-4cd4-9f75-7c55ceef3576",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "WpX68FwROSdIIzJs",
+          "name": "new"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collect all incoming items (each DB row)\nconst rows = $input.all();\n\n// Convert rows to formatted text\nconst formatted = rows.map(row => {\n  return Object.keys(row.json)\n    .map(key => key + \": \" + row.json[key])\n    .join(\" | \");\n}).join(\"\\n\");\n\n// Return ONE single item\nreturn [\n  {\n    json: {\n      message: formatted\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        0
+      ],
+      "id": "16e6f4d7-fd0d-435a-abfb-cff8280994ab",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sql = $json.content.parts[0].text.trim();\n\nconst isSelect = /^SELECT\\s+/i.test(sql);\nconst isWrite = /^(INSERT|UPDATE|DELETE)/i.test(sql);\n\nif (isSelect) {\n  return [{ json: { type: \"select\", query: sql } }];\n}\n\nif (isWrite) {\n  return [{ json: { type: \"write\", query: sql } }];\n}\n\nreturn [{\n  json: {\n    type: \"blocked\",\n    message: \"❌ Only SELECT, INSERT, UPDATE, DELETE allowed.\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "bd135461-0548-49dd-9d54-c76e037a24b4",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6bccce61-3b23-468d-adb0-cd4ebc421054",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "select",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1232,
+        0
+      ],
+      "id": "ff89290c-1339-46e1-b86d-e2b3ebe02e6e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1696,
+        144
+      ],
+      "id": "f36c26e9-f9d8-40a7-842b-5585ceb5291f",
+      "name": "Send a text message1",
+      "webhookId": "f1304e5d-7d5c-4ca4-8058-6d9d694f4fca",
+      "credentials": {
+        "telegramApi": {
+          "id": "DJcVSmvp2SHRLIy2",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $getWorkflowStaticData('global');\n\ndata.pendingQuery = $input.first().json.query;\n\nreturn [\n  {\n    json: {\n      message: `⚠ This action will modify the database.\\n\\nQuery:\\n${data.pendingQuery}\\n\\nReply CONFIRM to execute.`\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        144
+      ],
+      "id": "aa028f18-56b7-4f4c-8ec0-20a0b5738140",
+      "name": "Store Pending Query"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "445af053-fd0f-48b9-9566-7f96051ee7c3",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "CONFIRM",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "1b29145b-8406-4360-ad49-ee2bcfb4536e",
+      "name": "If(is confirm)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $getWorkflowStaticData('global');\n\nif (!data.pendingQuery) {\n  return [{\n    json: { message: \"❌ No pending action to confirm.\" }\n  }];\n}\n\nreturn [{\n  json: { query: data.pendingQuery }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        -176
+      ],
+      "id": "5c1f2d02-7715-41b8-b08f-1b7547bca258",
+      "name": "Get Stored Query"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.query }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        624,
+        -176
+      ],
+      "id": "50818fbf-0838-490e-8d05-b933a92e6f34",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "mySql": {
+          "id": "ssAyWNu9AKZsiuAz",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "✅ Action executed successfully.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        832,
+        -176
+      ],
+      "id": "4faa7782-6105-42c8-9dba-4d36d40419ff",
+      "name": "Send a text message2",
+      "webhookId": "f00cbc8e-820c-464c-8c78-8be88a42dd7f",
+      "credentials": {
+        "telegramApi": {
+          "id": "DJcVSmvp2SHRLIy2",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $getWorkflowStaticData('global');\ndata.pendingQuery = null;\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -176
+      ],
+      "id": "3159f603-f1c5-45e4-ade6-49dda6e1bfd1",
+      "name": "Clear Stored Query"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If(is confirm)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Store Pending Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Pending Query": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If(is confirm)": {
+      "main": [
+        [
+          {
+            "node": "Get Stored Query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Stored Query": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message2": {
+      "main": [
+        [
+          {
+            "node": "Clear Stored Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "ad23a62c-973d-418e-a2cd-5d40c84523ae",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5bf531f955002a9773d9d7d9d6bb3c708bbd2f192e23c0f0fa3d69b4d17f9653"
+  },
+  "id": "RSSn8eU4TMWoGvc2",
+  "tags": []
+}
